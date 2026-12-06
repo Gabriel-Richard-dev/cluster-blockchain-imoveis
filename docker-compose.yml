@@ -1,0 +1,111 @@
+# Cluster de Alta Disponibilidade com Armazenamento em Blockchain
+#
+#   Usuário -> HAProxy (round robin + health check) -> web1 / web2
+#   web1 / web2 -> blockchain1 (coordenador) | blockchain2, blockchain3 (réplicas)
+#
+# Total: 6 contêineres (1 balanceador + 2 aplicações web + 3 nós da blockchain).
+
+name: cluster-blockchain
+
+x-web: &web
+  build:
+    context: .
+    args:
+      MODULE: web-app
+  image: cluster-blockchain/web-app:1.0
+  restart: unless-stopped
+  mem_limit: 384m
+  networks: [cluster]
+
+x-node: &node
+  build:
+    context: .
+    args:
+      MODULE: blockchain-node
+  image: cluster-blockchain/blockchain-node:1.0
+  restart: unless-stopped
+  mem_limit: 384m
+  networks: [cluster]
+
+x-web-env: &web-env
+  BLOCKCHAIN_NODES: http://blockchain1:5000,http://blockchain2:5000,http://blockchain3:5000
+  COORDINATOR_URL: http://blockchain1:5000
+
+services:
+  haproxy:
+    image: haproxy:3.0-alpine
+    container_name: haproxy
+    restart: unless-stopped
+    ports:
+      - "8080:80"     # aplicação (via balanceador)
+      - "8404:8404"   # painel de estatísticas do HAProxy
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on: [web1, web2]
+    networks: [cluster]
+
+  web1:
+    <<: *web
+    container_name: web1
+    environment:
+      <<: *web-env
+      SERVER_NAME: WEB-01
+
+  web2:
+    <<: *web
+    container_name: web2
+    environment:
+      <<: *web-env
+      SERVER_NAME: WEB-02
+
+  blockchain1:
+    <<: *node
+    container_name: blockchain1
+    environment:
+      NODE_ID: blockchain1
+      DATA_DIR: /data
+      NODE_NAME: "Blockchain - Nó 01 (Coordenador)"
+      ROLE: coordinator
+      PEERS: http://blockchain2:5000,http://blockchain3:5000
+    volumes:
+      - chain1:/data
+    ports:
+      - "5001:5000"
+
+  blockchain2:
+    <<: *node
+    container_name: blockchain2
+    environment:
+      NODE_ID: blockchain2
+      DATA_DIR: /data
+      NODE_NAME: "Blockchain - Nó 02 (Réplica)"
+      ROLE: replica
+      COORDINATOR_URL: http://blockchain1:5000
+    volumes:
+      - chain2:/data
+    ports:
+      - "5002:5000"
+
+  blockchain3:
+    <<: *node
+    container_name: blockchain3
+    environment:
+      NODE_ID: blockchain3
+      DATA_DIR: /data
+      NODE_NAME: "Blockchain - Nó 03 (Réplica)"
+      ROLE: replica
+      COORDINATOR_URL: http://blockchain1:5000
+    volumes:
+      - chain3:/data
+    ports:
+      - "5003:5000"
+
+# Um volume independente por nó (RD07): os dados sobrevivem à reinicialização dos contêineres.
+volumes:
+  chain1:
+  chain2:
+  chain3:
+
+networks:
+  cluster:
+    driver: bridge

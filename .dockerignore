@@ -1,0 +1,7 @@
+**/target
+docs
+scripts
+.git
+.idea
+.vscode
+*.iml

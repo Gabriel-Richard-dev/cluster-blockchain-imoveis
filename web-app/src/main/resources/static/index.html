@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro Distribuído de Imóveis</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">⛓</span>
+    <div>
+      <h1>Registro Distribuído de Imóveis</h1>
+      <p>Cluster de alta disponibilidade com armazenamento em blockchain · IFCE · Sistemas Distribuídos</p>
+    </div>
+  </div>
+  <div class="served" id="served" title="Instância web que atendeu a última requisição (RF07)">
+    <span class="served-label">Requisição atendida pelo servidor</span>
+    <span class="served-name" id="served-name">—</span>
+  </div>
+</header>
+
+<div class="nodebar" id="nodebar" aria-live="polite"></div>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="imoveis">Imóveis</button>
+  <button class="tab" data-tab="transferencia">Transferência</button>
+  <button class="tab" data-tab="historico">Histórico</button>
+  <button class="tab" data-tab="blockchain">Blockchain</button>
+  <button class="tab" data-tab="integridade">Integridade</button>
+  <button class="tab" data-tab="nos">Nós</button>
+  <button class="tab" data-tab="balanceamento">Balanceamento</button>
+</nav>
+
+<main>
+  <!-- RF01 + RF02 -->
+  <section class="panel active" id="tab-imoveis">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Cadastrar imóvel</h2>
+        <form id="form-cadastro" autocomplete="off">
+          <label>Identificador <small>(opcional: gerado automaticamente, ex. IMV001)</small>
+            <input name="imovelId" placeholder="IMV001" maxlength="40">
+          </label>
+          <label>Endereço
+            <input name="endereco" placeholder="Rua A, 100 - Maracanaú/CE" required>
+          </label>
+          <label>Nome do proprietário
+            <input name="proprietario" placeholder="Maria Silva" required>
+          </label>
+          <button type="submit" class="primary">Cadastrar (novo bloco)</button>
+        </form>
+        <div class="result" id="result-cadastro"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Imóveis cadastrados</h2>
+          <button class="ghost" id="btn-refresh-imoveis">Atualizar</button>
+        </div>
+        <p class="source" id="source-imoveis"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Endereço</th><th>Proprietário atual</th><th>Registro</th><th>Transf.</th><th></th></tr></thead>
+            <tbody id="tbody-imoveis"><tr><td colspan="6" class="muted">Carregando…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RF03 -->
+  <section class="panel" id="tab-transferencia">
+    <div class="card narrow">
+      <h2>Transferir propriedade</h2>
+      <p class="muted">A transferência gera um novo bloco; os blocos anteriores são preservados.</p>
+      <form id="form-transferencia" autocomplete="off">
+        <label>Imóvel
+          <select name="imovelId" id="select-transferencia" required></select>
+        </label>
+        <p class="muted" id="atual-transferencia"></p>
+        <label>Novo proprietário
+          <input name="novoProprietario" placeholder="Pedro Lima" required>
+        </label>
+        <button type="submit" class="primary">Transferir (novo bloco)</button>
+      </form>
+      <div class="result" id="result-transferencia"></div>
+    </div>
+  </section>
+
+  <!-- RF04 -->
+  <section class="panel" id="tab-historico">
+    <div class="card narrow">
+      <h2>Histórico de propriedade</h2>
+      <form id="form-historico" class="inline">
+        <select name="imovelId" id="select-historico" required></select>
+        <button type="submit" class="primary">Consultar</button>
+      </form>
+      <p class="source" id="source-historico"></p>
+      <ol class="timeline" id="timeline"></ol>
+    </div>
+  </section>
+
+  <!-- RF05 -->
+  <section class="panel" id="tab-blockchain">
+    <div class="card">
+      <div class="card-head">
+        <h2>Blockchain</h2>
+        <div class="inline">
+          <label class="inline-label">Ler do nó
+            <select id="select-no-blockchain">
+              <option value="">Automático (primeiro disponível)</option>
+            </select>
+          </label>
+          <button class="ghost" id="btn-refresh-chain">Atualizar</button>
+        </div>
+      </div>
+      <p class="source" id="source-chain"></p>
+      <div class="chain" id="chain"></div>
+    </div>
+  </section>
+
+  <!-- RF06 -->
+  <section class="panel" id="tab-integridade">
+    <div class="card">
+      <div class="card-head">
+        <h2>Verificação de integridade</h2>
+        <button class="primary" id="btn-integridade">Verificar integridade</button>
+      </div>
+      <p class="muted">Para cada nó, a aplicação baixa a cadeia e recalcula os hashes SHA-256: confere se o hash de cada bloco corresponde ao conteúdo, se o <code>previousHash</code> corresponde ao hash do bloco anterior e se a sequência está correta.</p>
+      <div id="integridade"></div>
+    </div>
+  </section>
+
+  <!-- RF08 -->
+  <section class="panel" id="tab-nos">
+    <div class="card">
+      <div class="card-head">
+        <h2>Monitoramento dos nós</h2>
+        <span class="muted">atualiza a cada 3 s</span>
+      </div>
+      <div class="nodes" id="nodes"></div>
+      <h3>Disponibilidade das operações (RD05)</h3>
+      <div id="ops"></div>
+    </div>
+  </section>
+
+  <!-- RF07 / RD01 -->
+  <section class="panel" id="tab-balanceamento">
+    <div class="card narrow">
+      <h2>Balanceamento de carga</h2>
+      <p class="muted">Envia várias requisições seguidas ao HAProxy (Round Robin) e mostra qual instância web atendeu cada uma.</p>
+      <div class="inline">
+        <button class="primary" id="btn-balance">Enviar 10 requisições</button>
+      </div>
+      <div class="balance-summary" id="balance-summary"></div>
+      <ol class="balance-list" id="balance-list"></ol>
+    </div>
+  </section>
+
+  <section class="card log">
+    <h3>Últimas requisições</h3>
+    <ol id="request-log"></ol>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

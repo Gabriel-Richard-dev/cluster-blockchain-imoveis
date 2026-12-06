@@ -1,0 +1,9 @@
+target/
+*.class
+.idea/
+.vscode/
+*.iml
+data/
+
+# material do professor (não publicar)
+docs/TrabalhoSDs.pdf
